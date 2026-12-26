@@ -79,7 +79,7 @@ Une tâche par vérification, pour voir d'un coup d'œil ce qui échoue dans une
 | --- | --- | --- |
 | `server.yml` | Format (`dotnet format`), Build et analyse (avertissements = erreurs, `AnalysisMode Recommended`, règles dans `server/.editorconfig`), Tests unitaires + couverture, Audit des dépendances (faille élevée = échec), Image Docker (construite, démarrée, pages interrogées). Puis publication de l'image et de `server-latest`. | PR et push touchant `server/`, `deploy/` ; chaque mercredi (correctifs de sécurité de l'image .NET) |
 | `plugin.yml` | Lint (ESLint + typescript-eslint), Types, Tests unitaires + couverture, Build (+ `npm audit`). Puis publication du tag `plugin-v*`. | PR et push touchant `plugin/` |
-| `live-sites.yml` | Tests sur les vrais sites : serveur (`RechercheLogement.LiveTests`) et parsers du plugin (`npm run test:live`). Échec planifié : une issue est ouverte ou commentée. | Chaque jour, PR touchant un connecteur |
+| `live-sites.yml` | Tests sur les vrais sites : serveur (`RechercheLogement.LiveTests`) et parsers du plugin (`npm run test:live`). Échec planifié : une issue est ouverte ou commentée. Refus anti-robot de Figaro ou SeLoger : signalé, sans échec. | Chaque jour, PR touchant un connecteur |
 | `repo-checks.yml` | actionlint, shellcheck, PSScriptAnalyzer, dependency-review (PR) | Toujours |
 | `codeql.yml` | Analyse de sécurité et de qualité C# et TypeScript (onglet Security) | PR, push, chaque lundi |
 
