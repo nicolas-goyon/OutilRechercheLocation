@@ -29,6 +29,7 @@
     "url": "https://github.com/nicolas-goyon/OutilRechercheLocation.git"
   },
   "overrides": {
+    "domutils": "^4.1.2",
     "minimatch": "^11.0.5"
   }
 }

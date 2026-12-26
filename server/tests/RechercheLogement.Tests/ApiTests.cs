@@ -40,6 +40,19 @@ public class ApiTests(WebApplicationFactory<Program> factory) : IClassFixture<We
     }
 
     [Theory]
+    [InlineData("localhost:5080", HttpStatusCode.OK)]
+    [InlineData("127.0.0.1:5080", HttpStatusCode.OK)]
+    [InlineData("[::1]:5080", HttpStatusCode.OK)]
+    [InlineData("evil.example", HttpStatusCode.BadRequest)]
+    public async Task Pages_AnswerOnlyToLocalHostNames(string host, HttpStatusCode expected)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/parametres");
+        request.Headers.Host = host;
+        var res = await Client(null).SendAsync(request);
+        Assert.Equal(expected, res.StatusCode);
+    }
+
+    [Theory]
     [InlineData("department", "65", "Hautes-Pyrénées")]
     [InlineData("department", "2a", "Corse-du-Sud")]
     [InlineData("region", "76", "Occitanie")]

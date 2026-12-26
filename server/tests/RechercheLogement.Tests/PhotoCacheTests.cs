@@ -31,6 +31,22 @@ public sealed class PhotoCacheTests : IDisposable
         return data.ToArray();
     }
 
+    [Fact]
+    public void HugeDimensions_AreRefused_BeforeDecoding()
+    {
+        // Un petit fichier qui annonce 56 mégapixels.
+        using var bmp = new SKBitmap(new SKImageInfo(8000, 7000, SKColorType.Gray8, SKAlphaType.Opaque));
+        using var image = SKImage.FromBitmap(bmp);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        var bytes = data.ToArray();
+        Assert.True(bytes.Length < 1024 * 1024, $"{bytes.Length}");
+        using var codec = SKCodec.Create(new MemoryStream(bytes));
+        Assert.Equal((8000, 7000), (codec.Info.Width, codec.Info.Height)); // lisible : seule la limite la refuse
+
+        Assert.Null(PhotoCache.Encode(bytes));
+        Assert.Null(PhotoAnalyzer.Analyze(bytes));
+    }
+
     private static List<string> Photos(string id, int count) => Enumerable.Range(0, count).Select(i => $"https://cdn/{id}/{i}.jpg").ToList();
 
     [Fact]

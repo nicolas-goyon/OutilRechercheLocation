@@ -52,6 +52,8 @@ Ce compose prend l'image `ghcr.io/nicolas-goyon/outilrecherchelocation-server:la
   Une image plus ancienne refuse de démarrer sur une base plus récente, pour ne pas l'abîmer :
   restaurer d'abord une sauvegarde.
 - **Autre port** : `RL_PORT=5090 docker compose up -d`.
+- **Autre nom que `localhost`** (proxy local…) : ajouter `AllowedHosts: "localhost;127.0.0.1;mon-nom"` sous
+  `environment`. Le serveur refuse les autres noms (erreur 400).
 
 #### Sauvegardes et restauration
 

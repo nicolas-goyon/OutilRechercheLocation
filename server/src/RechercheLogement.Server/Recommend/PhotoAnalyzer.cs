@@ -1,4 +1,5 @@
 using RechercheLogement.Core.Recommend;
+using RechercheLogement.Server.Photos;
 using SkiaSharp;
 
 namespace RechercheLogement.Server.Recommend;
@@ -11,13 +12,10 @@ public static class PhotoAnalyzer
 {
     private const int Width = 96;
 
-    /// <summary>Image illisible (format inconnu, fichier tronqué) : null.</summary>
+    /// <summary>Image illisible (format inconnu, fichier tronqué, dimensions excessives) : null.</summary>
     public static PhotoStats? Analyze(byte[] image)
     {
-        using var data = SKData.CreateCopy(image);
-        using var codec = SKCodec.Create(data); // format inconnu : null (Decode lèverait une exception)
-        if (codec is null) return null;
-        using var decoded = SKBitmap.Decode(codec);
+        using var decoded = PhotoDecoder.Decode(image);
         if (decoded is null || decoded.Width < 8 || decoded.Height < 8) return null;
         var height = Math.Max(8, decoded.Height * Width / decoded.Width);
         using var small = decoded.Resize(new SKImageInfo(Width, height, SKColorType.Rgba8888, SKAlphaType.Premul), new SKSamplingOptions(SKFilterMode.Linear));
