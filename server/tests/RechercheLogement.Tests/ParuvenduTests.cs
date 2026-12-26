@@ -352,13 +352,13 @@ public class ParuvenduTests
     }
 
     /// <summary>Page pleine (30 annonces) : la première carte de l'extrait répétée avec d'autres identifiants.</summary>
-    private static string FullPage(int first, int total)
+    private static string FullPage(int first, int total, int count = 30)
     {
         var html = Fixture("paruvendu-liste-commune.html");
         var start = html.IndexOf("<div class=\"blocAnnonce", StringComparison.Ordinal);
         var second = html.IndexOf("<div class=\"blocAnnonce", start + 10, StringComparison.Ordinal);
         var block = html[start..second];
-        var cards = string.Concat(Enumerable.Range(first, 30).Select(i => block.Replace("1291779817", $"9{i:D9}", StringComparison.Ordinal)));
+        var cards = string.Concat(Enumerable.Range(first, count).Select(i => block.Replace("1291779817", $"9{i:D9}", StringComparison.Ordinal)));
         return Regex.Replace(html[..start], @"""offerCount"":\d+", $"\"offerCount\":{total}") + cards + "</body></html>";
     }
 
@@ -391,6 +391,24 @@ public class ParuvenduTests
         Assert.Equal(2, fake.Calls.Count(c => c.StartsWith("/immobilier/", StringComparison.Ordinal)));
         Assert.Single(fake.Calls, c => c.StartsWith("/departements/65/communes", StringComparison.Ordinal)); // gardées en mémoire
         Assert.DoesNotContain(fake.Calls, c => c.Contains("A1KIVHMN000", StringComparison.Ordinal)); // aucune fiche lue
+    }
+
+    /// <summary>Le site donne parfois moins de 30 annonces sur une page au milieu de la liste : la suite est lue quand même.</summary>
+    [Fact]
+    public async Task Search_ContinuesAfterAShortPage()
+    {
+        var fake = new Fake(u => u.AbsolutePath != "/immobilier/annonceimmofo/liste/listeAnnonces" ? null
+            : u.Query.Contains("&p=1", StringComparison.Ordinal) ? (HttpStatusCode.OK, FullPage(0, 69, count: 29))
+            : u.Query.Contains("&p=2", StringComparison.Ordinal) ? (HttpStatusCode.OK, FullPage(30, 69))
+            : (HttpStatusCode.OK, FullPage(60, 69, count: 10)));
+        var adapter = new ParuvenduSearchAdapter(fake, new GeoServices(fake), delayMs: 0);
+        var project = new SearchProject { Id = "p", Transaction = TransactionType.Buy };
+
+        var outcome = await adapter.SearchAsync(new SearchRequest(project, ["cp:65400"], 300), default);
+
+        Assert.Equal(69, outcome.Items.Count);
+        Assert.True(outcome.Complete);
+        Assert.Equal(3, fake.Calls.Count(c => c.StartsWith("/immobilier/", StringComparison.Ordinal))); // total atteint : pas de 4e page
     }
 
     [Fact]
