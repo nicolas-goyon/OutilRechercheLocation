@@ -348,6 +348,8 @@ public sealed partial class PhotoPrefetcher : BackgroundService
             req.Headers.TryAddWithoutValidation("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
             using var res = await _http.CreateClient(SiteHttp.ClientName).SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!res.IsSuccessStatusCode || res.Content.Headers.ContentLength > MaxDownloadBytes) return Failed(url);
+            // Taille non annoncée par le site : la lecture s'arrête à la limite (HttpRequestException).
+            await res.Content.LoadIntoBufferAsync(MaxDownloadBytes, ct);
             var bytes = await res.Content.ReadAsByteArrayAsync(ct);
             return bytes.Length <= MaxDownloadBytes && Cache!.Store(url, bytes) || Failed(url);
         }

@@ -117,10 +117,7 @@ public sealed class PhotoCache
     {
         try
         {
-            using var data = SKData.CreateCopy(original);
-            using var codec = SKCodec.Create(data);
-            if (codec is null) return null;
-            using var bitmap = SKBitmap.Decode(codec);
+            using var bitmap = PhotoDecoder.Decode(original);
             if (bitmap is null || bitmap.Width < 8 || bitmap.Height < 8) return null;
             var small = Resize(bitmap, SmallSide, SmallQuality);
             var large = Resize(bitmap, LargeSide, LargeQuality);

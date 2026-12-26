@@ -6,7 +6,7 @@ name: Serveur
 #   tests       tests unitaires + couverture (résumé dans la page du run)
 #   audit       paquets NuGet avec une faille connue (élevée ou critique : échec)
 #   docker      image construite, démarrée, puis interrogée (/health, pages, contours)
-# Push sur main, après toutes les vérifications : image publiée sur GHCR et release "server-latest".
+# Push sur main et chaque mercredi, après toutes les vérifications : image publiée sur GHCR et release "server-latest".
 #   ⚠ "server-latest" est une pre-release : la release "latest" reste celle du plugin (mise à jour Tampermonkey).
 
 on:
@@ -15,6 +15,10 @@ on:
     paths: ['server/**', 'deploy/**', 'docker-compose.yml', '.github/workflows/server.yml']
   pull_request:
     paths: ['server/**', 'deploy/**', 'docker-compose.yml', '.github/workflows/server.yml']
+  # Image reconstruite chaque semaine, même sans changement du code : l'image de base .NET reçoit ses correctifs de
+  # sécurité le mardi, et une image publiée garde sinon l'ancienne version.
+  schedule:
+    - cron: '23 4 * * 3'
   workflow_dispatch:
 
 permissions:
