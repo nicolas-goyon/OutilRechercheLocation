@@ -75,6 +75,8 @@ public sealed partial class PhotoWorker(Catalog catalog, IPhotoStatsStore store,
                 store.Save(url, null, now);
                 return false;
             }
+            // Taille non annoncée par le site : la lecture s'arrête à la limite (HttpRequestException).
+            await res.Content.LoadIntoBufferAsync(MaxBytes, ct);
             var bytes = await res.Content.ReadAsByteArrayAsync(ct);
             var stats = bytes.Length <= MaxBytes ? PhotoAnalyzer.Analyze(bytes) : null;
             store.Save(url, stats, now);
