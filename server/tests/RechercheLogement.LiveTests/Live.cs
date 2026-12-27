@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.CompilerServices;
 using RechercheLogement.Server.Sites.Common;
 
 namespace RechercheLogement.LiveTests;
@@ -36,6 +37,29 @@ internal sealed class LiveHttp : IHttpClientFactory
             }
         }
     }
+
+    /// <summary>
+    /// Appel à un site qui bloque parfois les machines de la CI (HTTP 403 ou 429 : protection anti-robot). Ce refus ne dit
+    /// rien du format du site : null, signalé dans la sortie du test et dans le résumé du run, sans échec. Sinon ce test
+    /// serait rouge en permanence et cacherait la panne d'un autre site. Toute autre erreur fait échouer le test.
+    /// </summary>
+    public static async Task<T?> UnlessRefused<T>(ITestOutputHelper output, Func<Task<T>> call, [CallerMemberName] string test = "") where T : class
+    {
+        try
+        {
+            return await Retry(call);
+        }
+        catch (RechercheLogement.Server.Sites.SiteException e) when (IsRefusal(e))
+        {
+            output.WriteLine($"Non vérifié : {e.Message}");
+            if (Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } summary)
+                await File.AppendAllTextAsync(summary, $"- ⚠️ Non vérifié ({test}) : {e.Message}\n");
+            return null;
+        }
+    }
+
+    private static bool IsRefusal(Exception e) =>
+        e.Message.Contains("refuse la requête (HTTP 403)", StringComparison.Ordinal) || e.Message.Contains("refuse la requête (HTTP 429)", StringComparison.Ordinal);
 
     private static bool Transient(Exception e) => e switch
     {

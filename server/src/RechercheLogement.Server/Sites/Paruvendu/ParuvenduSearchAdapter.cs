@@ -165,6 +165,7 @@ public sealed partial class ParuvenduSearchAdapter(IHttpClientFactory factory, G
                 var parsed = ParuvenduListingParser.ParseList(html, p.Transaction);
                 if (page == 1) total += parsed.Total ?? 0;
                 read += parsed.Cards.Count;
+                var anyNew = parsed.Cards.Any(c => !seen.Contains(c.Id));
                 foreach (var card in parsed.Cards.Where(c => !seen.Contains(c.Id)))
                 {
                     if (found.Count >= request.MaxResults)
@@ -175,8 +176,10 @@ public sealed partial class ParuvenduSearchAdapter(IHttpClientFactory factory, G
                     seen.Add(card.Id);
                     found.Add((card, group));
                 }
-                // Dernière page : moins de 30 annonces, ou toutes celles annoncées lues (évite la requête du 410).
-                if (parsed.Cards.Count < PageSize || (parsed.Total is { } t && read >= t) || (page == 1 && parsed.Total is null && parsed.Cards.Count == 0)) break;
+                // Dernière page : toutes les annonces annoncées sont lues (évite la requête du 410), ou rien de nouveau.
+                // Une page de moins de 30 annonces ne suffit pas : le site en donne parfois 29 ou moins au milieu de la
+                // liste (décembre 2026). Elle ne marque la fin que si le total est inconnu.
+                if (!anyNew || (parsed.Total is { } t ? read >= t : parsed.Cards.Count < PageSize)) break;
                 if (found.Count >= request.MaxResults)
                 {
                     complete = false; // il reste des annonces plus anciennes

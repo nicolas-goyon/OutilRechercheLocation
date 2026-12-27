@@ -7,7 +7,8 @@ namespace RechercheLogement.Server.Sites.Figaro;
 
 /// <summary>
 /// Client du serveur MCP public de Figaro Immobilier (https://immobilier.lefigaro.fr/mcp, « Streamable HTTP ») :
-/// initialize -> en-tête mcp-session-id -> notifications/initialized -> tools/call. Réponses en JSON ou en flux SSE
+/// initialize -> en-tête mcp-session-id (facultatif dans le protocole : le site n'en donne plus toujours)
+/// -> notifications/initialized -> tools/call. Réponses en JSON ou en flux SSE
 /// ("data: {…}"). L'API web du site est interdite par son robots.txt : ce serveur est la voie prévue pour les outils.
 /// Un appel à la fois, au moins <paramref name="delayMs"/> entre deux appels.
 /// </summary>
@@ -18,6 +19,7 @@ public sealed class FigaroMcpClient(IHttpClientFactory factory, int delayMs) : I
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private DateTimeOffset _lastCall = DateTimeOffset.MinValue;
+    private bool _initialized;
     private string? _session;
     private int _nextId = 1;
 
@@ -34,11 +36,15 @@ public sealed class FigaroMcpClient(IHttpClientFactory factory, int delayMs) : I
         {
             for (var attempt = 0; ; attempt++)
             {
-                _session ??= await InitializeAsync(ct);
+                if (!_initialized)
+                {
+                    _session = await InitializeAsync(ct);
+                    _initialized = true;
+                }
                 var (status, body) = await PostAsync(Request("tools/call", new JsonObject { ["name"] = name, ["arguments"] = arguments.DeepClone() }), _session, ct);
                 if (status is HttpStatusCode.NotFound or HttpStatusCode.BadRequest && attempt == 0)
                 {
-                    _session = null; // session oubliée par le serveur
+                    _initialized = false; // session oubliée par le serveur
                     continue;
                 }
                 var result = ReadResponse(status, body)?["result"];
@@ -51,7 +57,8 @@ public sealed class FigaroMcpClient(IHttpClientFactory factory, int delayMs) : I
         }
     }
 
-    private async Task<string> InitializeAsync(CancellationToken ct)
+    /// <summary>Ouvre l'échange. Renvoie l'identifiant de session, ou null si le serveur n'en donne pas.</summary>
+    private async Task<string?> InitializeAsync(CancellationToken ct)
     {
         var (status, body, session) = await SendAsync(Request("initialize", new JsonObject
         {
@@ -60,7 +67,6 @@ public sealed class FigaroMcpClient(IHttpClientFactory factory, int delayMs) : I
             ["clientInfo"] = new JsonObject { ["name"] = "recherche-logement", ["version"] = "1.0" },
         }), null, ct);
         ReadResponse(status, body);
-        if (session is null) throw new SiteException($"{Label} : pas de session MCP.");
         await SendAsync(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "notifications/initialized" }, session, ct);
         return session;
     }
@@ -68,7 +74,7 @@ public sealed class FigaroMcpClient(IHttpClientFactory factory, int delayMs) : I
     private JsonObject Request(string method, JsonObject parameters) =>
         new() { ["jsonrpc"] = "2.0", ["id"] = _nextId++, ["method"] = method, ["params"] = parameters };
 
-    private async Task<(HttpStatusCode, string)> PostAsync(JsonObject message, string session, CancellationToken ct)
+    private async Task<(HttpStatusCode, string)> PostAsync(JsonObject message, string? session, CancellationToken ct)
     {
         var (status, body, _) = await SendAsync(message, session, ct);
         return (status, body);

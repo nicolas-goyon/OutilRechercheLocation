@@ -159,8 +159,31 @@ public class FigaroTests
         Assert.Equal((100_000L, 200_000L), ((long)calls[1]["minimumPrice"]!, (long)calls[1]["maximumPrice"]!));
     }
 
+    /// <summary>
+    /// L'identifiant de session est facultatif dans le protocole MCP : donné, il est renvoyé à chaque appel ; absent,
+    /// les appels se font sans lui. L'initialisation n'a lieu qu'une fois.
+    /// </summary>
+    [Theory]
+    [InlineData("S1")]
+    [InlineData(null)]
+    public async Task Session_IsOptional(string? session)
+    {
+        var methods = new List<string>();
+        using var mcp = new Mcp((_, _) => new JsonObject { ["x"] = 1 }, session, (method, sent) =>
+        {
+            methods.Add(method);
+            Assert.Equal(method == "initialize" ? null : session, sent);
+        });
+        using var client = new FigaroMcpClient(mcp, 0);
+
+        Assert.Equal(1, (int)(await client.CallToolAsync("outil", [], default))!["x"]!);
+        Assert.Equal(1, (int)(await client.CallToolAsync("outil", [], default))!["x"]!);
+
+        Assert.Equal(new[] { "initialize", "notifications/initialized", "tools/call", "tools/call" }, methods);
+    }
+
     /// <summary>Faux serveur MCP : session à l'initialisation, puis réponses en flux SSE ; et faux geo.api.gouv.fr.</summary>
-    private sealed class Mcp(Func<string, JsonNode?, JsonNode?> answer) : DelegatingHandler, IHttpClientFactory
+    private sealed class Mcp(Func<string, JsonNode?, JsonNode?> answer, string? session = "S1", Action<string, string?>? onCall = null) : DelegatingHandler, IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
 
@@ -170,6 +193,7 @@ public class FigaroTests
                 return new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("{}") };
             var message = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
             var method = (string)message["method"]!;
+            onCall?.Invoke(method, request.Headers.TryGetValues("mcp-session-id", out var ids) ? ids.Single() : null);
             if (method == "notifications/initialized") return new HttpResponseMessage(HttpStatusCode.Accepted);
             var result = method == "initialize" ? new JsonObject() : answer(method, message["params"]?["arguments"]) is { } content
                 ? new JsonObject { ["structuredContent"] = content }
@@ -179,7 +203,7 @@ public class FigaroTests
             {
                 Content = new StringContent($"event: message\ndata: {body.ToJsonString()}\n\n", Encoding.UTF8, "text/event-stream"),
             };
-            if (method == "initialize") res.Headers.Add("mcp-session-id", "S1");
+            if (method == "initialize" && session is not null) res.Headers.Add("mcp-session-id", session);
             return res;
         }
     }
